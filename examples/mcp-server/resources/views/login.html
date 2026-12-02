@@ -1,0 +1,18 @@
+{% extends "layouts.app" %}
+{% block title %}Sign in{% endblock %}
+{% block content %}
+    <h1>Sign in</h1>
+    <form method="post" action="/login">
+        {{ csrf_field() }}
+        <label>Email
+            <input type="email" name="email" value="{{ old('email', '') }}" autocomplete="username" required autofocus>
+            {% if errors.email %}<span class="error">{{ errors.email[0] }}</span>{% endif %}
+        </label>
+        <label>Password
+            <input type="password" name="password" autocomplete="current-password" required>
+            {% if errors.password %}<span class="error">{{ errors.password[0] }}</span>{% endif %}
+        </label>
+        <button type="submit">Sign in</button>
+    </form>
+    <p class="muted" style="margin-top: 16px">The demo user is <code>ada@example.com</code>, password <code>password</code>.</p>
+{% endblock %}

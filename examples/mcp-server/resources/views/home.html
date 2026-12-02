@@ -1,0 +1,15 @@
+{% extends "layouts.app" %}
+{% block title %}Home{% endblock %}
+{% block content %}
+    <h1>Example MCP server</h1>
+    {% if user %}
+    <p>You're signed in as {{ user.email }}.</p>
+    <form method="post" action="/logout">
+        {{ csrf_field() }}
+        <button type="submit">Sign out</button>
+    </form>
+    {% else %}
+    <p>Connect an MCP client to <code>{{ url('/mcp') }}</code>. It will send you here to sign in and approve it.</p>
+    <p><a href="/login">Sign in</a></p>
+    {% endif %}
+{% endblock %}
