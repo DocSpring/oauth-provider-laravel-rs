@@ -33,7 +33,10 @@ impl std::fmt::Debug for OAuth {
 pub(crate) fn provider_config(section: &OAuthConfig, app_url: &str, app_name: &str) -> Config {
     let issuer = section.issuer.clone().unwrap_or_else(|| app_url.to_string());
     let issuer = issuer.trim_end_matches('/').to_string();
-    let authorization_endpoint = format!("{issuer}/oauth/authorize");
+    let authorization_endpoint = match section.authorization_endpoint.as_deref().map(str::trim) {
+        Some(url) if !url.is_empty() => url.to_string(),
+        _ => format!("{issuer}/oauth/authorize"),
+    };
     let mut config = oauth_provider_mcp::mcp_config(&issuer, &authorization_endpoint);
     let resources: Vec<&str> = section.resources.iter().map(|r| r.trim()).filter(|r| !r.is_empty()).collect();
     if !resources.is_empty() {

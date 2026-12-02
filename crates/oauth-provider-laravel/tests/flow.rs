@@ -68,6 +68,10 @@ async fn me(Authenticated(user): Authenticated<User>, grant: Grant) -> String {
 }
 
 async fn app(dir: &tempfile::TempDir) -> Application {
+    app_with(dir, &[]).await
+}
+
+async fn app_with(dir: &tempfile::TempDir, env: &[(&str, &str)]) -> Application {
     let url = format!("sqlite://{}?mode=rwc", dir.path().join("app.db").display());
     let app = Application::configure()
         .for_testing(env!("CARGO_MANIFEST_DIR"))
@@ -78,6 +82,7 @@ async fn app(dir: &tempfile::TempDir) -> Application {
             ("DATABASE_URL", url.as_str()),
             ("OAUTH_TOKEN_PREFIX", "exa_"),
         ])
+        .with_envs(env.iter().copied())
         .with_providers(|providers| {
             providers.add(OAuthServiceProvider::<Users>::new());
         })
@@ -188,6 +193,31 @@ async fn discovery_documents_point_clients_at_the_server() {
         assert_eq!(resource.json()["resource"], "http://localhost/mcp", "{path}");
         assert_eq!(resource.json()["authorization_servers"], serde_json::json!(["http://localhost"]), "{path}");
     }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_consent_page_can_live_on_another_host_than_the_issuer() {
+    let dir = tempfile::tempdir().unwrap();
+    let app = app_with(
+        &dir,
+        &[
+            ("OAUTH_ISSUER", "https://mcp.example.com"),
+            ("OAUTH_AUTHORIZATION_ENDPOINT", "https://app.example.com/oauth/authorize"),
+        ],
+    )
+    .await;
+
+    let metadata = app.get("/.well-known/oauth-authorization-server").await.json();
+    assert_eq!(metadata["issuer"], "https://mcp.example.com");
+    assert_eq!(metadata["authorization_endpoint"], "https://app.example.com/oauth/authorize");
+    assert_eq!(metadata["token_endpoint"], "https://mcp.example.com/oauth/token");
+    let resource = app.get("/.well-known/oauth-protected-resource/mcp").await.json();
+    assert_eq!(resource["resource"], "https://mcp.example.com/mcp");
+
+    // The consent page is served on the endpoint's path, behind sign-in.
+    let client_id = register(&app).await;
+    let response = app.get(format!("/oauth/authorize?{}", query(&authorize_params(&client_id, "mcp")))).await;
+    assert!(response.status().is_redirection() || response.status() == 401, "a guest doesn't see the consent page");
 }
 
 #[tokio::test(flavor = "multi_thread")]

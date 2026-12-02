@@ -14,6 +14,13 @@ pub struct OAuthConfig {
     #[env("OAUTH_ISSUER")]
     pub issuer: Option<String>,
 
+    /// Where people approve a client: the consent page, which needs the browser's session. `<issuer>/oauth/authorize`
+    /// when unset. Set it when the issuer is on another host than the web app's sessions, such as an issuer on
+    /// `mcp.example.com` with its consent page on `app.example.com/oauth/authorize`. The page is served on this URL's
+    /// path.
+    #[env("OAUTH_AUTHORIZATION_ENDPOINT")]
+    pub authorization_endpoint: Option<String>,
+
     /// The protected resources' URLs, comma-separated, such as `https://example.com/mcp`. A token is bound to the one
     /// it was issued for (RFC 8707). `<issuer>/mcp` when unset.
     #[env("OAUTH_RESOURCES", separator = ",")]
