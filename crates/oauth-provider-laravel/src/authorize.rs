@@ -106,11 +106,11 @@ where
 {
     request.load_input().await?;
     let body = request.content().cloned().unwrap_or_default();
-    let form = match std::str::from_utf8(&body).map_err(|_| "The form couldn't be read.".to_string()).and_then(parse_params)
-    {
-        Ok(form) => form,
-        Err(why) => return Ok(error_page(400, &why)),
-    };
+    let form =
+        match std::str::from_utf8(&body).map_err(|_| "The form couldn't be read.".to_string()).and_then(parse_params) {
+            Ok(form) => form,
+            Err(why) => return Ok(error_page(400, &why)),
+        };
     let req = match oauth.provider().authorization(&form).await {
         Ok(req) => req,
         Err(e) => return Ok(error_page(e.status, &e.message)),

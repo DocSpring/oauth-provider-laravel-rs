@@ -65,7 +65,7 @@ impl OAuth {
     pub(crate) fn from_config(config: &LaravelConfig, configure: Option<&Configure>) -> laravel::Result<Self> {
         let section = config.section::<OAuthConfig>();
         let app = &config.app;
-        let mut oauth = provider_config(&section, &app.url, &app.name);
+        let mut oauth = provider_config(section, &app.url, &app.name);
         if let Some(configure) = configure {
             oauth = configure(oauth);
         }

@@ -103,9 +103,11 @@ impl<S: Send + Sync> axum::extract::FromRequestParts<S> for Grant {
     type Rejection = laravel::Error;
 
     async fn from_request_parts(parts: &mut axum::http::request::Parts, _: &S) -> Result<Self, Self::Rejection> {
-        parts.extensions.get::<Self>().cloned().ok_or_else(|| {
-            laravel::Error::msg("`Grant` is only available on routes behind `RequireToken`")
-        })
+        parts
+            .extensions
+            .get::<Self>()
+            .cloned()
+            .ok_or_else(|| laravel::Error::msg("`Grant` is only available on routes behind `RequireToken`"))
     }
 }
 

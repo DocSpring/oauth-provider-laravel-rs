@@ -19,8 +19,8 @@ use chrono::{DateTime, Duration, Utc};
 use laravel::db::{self, AnyConnection as Connection, AnyRow, Driver};
 use oauth_provider::clients::{Client, Registration};
 use oauth_provider::storage::{
-    Access, Code, Connection as OAuthConnection, Exchange, NewCode, NewTokens, Result, Rotation, Storage,
-    StorageError, Swept, Tokens,
+    Access, Code, Connection as OAuthConnection, Exchange, NewCode, NewTokens, Result, Rotation, Storage, StorageError,
+    Swept, Tokens,
 };
 use sha2::{Digest, Sha256};
 
@@ -121,7 +121,9 @@ async fn lock_family(c: &Connection, family: &str) -> laravel::Result<()> {
 
 async fn family_revoked(c: &Connection, family: &str) -> laravel::Result<bool> {
     let revoked: Option<Option<i64>> =
-        db::query!(c, "SELECT revoked_at FROM oauth_families WHERE family_id = {family}").scalar::<Option<i64>>().await?;
+        db::query!(c, "SELECT revoked_at FROM oauth_families WHERE family_id = {family}")
+            .scalar::<Option<i64>>()
+            .await?;
     Ok(revoked.flatten().is_some())
 }
 
@@ -156,7 +158,8 @@ impl Storage for LaravelStorage {
     async fn client(&self, client_id: &str) -> Result<Option<Client>> {
         let c = self.conn()?;
         let key = client_key(client_id);
-        let row = db::query!(c, "SELECT * FROM oauth_clients WHERE client_key = {key}").select_one().await.map_err(fail)?;
+        let row =
+            db::query!(c, "SELECT * FROM oauth_clients WHERE client_key = {key}").select_one().await.map_err(fail)?;
         row.as_ref().map(client_from).transpose()
     }
 
@@ -188,30 +191,34 @@ impl Storage for LaravelStorage {
         let (fetched, created, connected) =
             (opt_micros(client.metadata_fetched_at), micros(client.created_at), opt_micros(client.last_connected_at));
         match c.driver() {
-            Driver::MySql | Driver::MariaDb => db::query!(
-                c,
-                "INSERT INTO oauth_clients (client_key, client_id, registration, name, client_uri, redirect_uris,
+            Driver::MySql | Driver::MariaDb => {
+                db::query!(
+                    c,
+                    "INSERT INTO oauth_clients (client_key, client_id, registration, name, client_uri, redirect_uris,
                    secret_hash, metadata_fetched_at, created_at, last_connected_at)
                  VALUES ({key}, {client.client_id}, {registration}, {client.name}, {client.client_uri}, {uris},
                    {client.secret_hash}, {fetched}, {created}, {connected})
                  ON DUPLICATE KEY UPDATE registration = VALUES(registration), name = VALUES(name),
                    client_uri = VALUES(client_uri), redirect_uris = VALUES(redirect_uris),
                    secret_hash = VALUES(secret_hash), metadata_fetched_at = VALUES(metadata_fetched_at)"
-            )
-            .statement()
-            .await,
-            Driver::Postgres | Driver::Sqlite => db::query!(
-                c,
-                "INSERT INTO oauth_clients (client_key, client_id, registration, name, client_uri, redirect_uris,
+                )
+                .statement()
+                .await
+            }
+            Driver::Postgres | Driver::Sqlite => {
+                db::query!(
+                    c,
+                    "INSERT INTO oauth_clients (client_key, client_id, registration, name, client_uri, redirect_uris,
                    secret_hash, metadata_fetched_at, created_at, last_connected_at)
                  VALUES ({key}, {client.client_id}, {registration}, {client.name}, {client.client_uri}, {uris},
                    {client.secret_hash}, {fetched}, {created}, {connected})
                  ON CONFLICT (client_key) DO UPDATE SET registration = excluded.registration, name = excluded.name,
                    client_uri = excluded.client_uri, redirect_uris = excluded.redirect_uris,
                    secret_hash = excluded.secret_hash, metadata_fetched_at = excluded.metadata_fetched_at"
-            )
-            .statement()
-            .await,
+                )
+                .statement()
+                .await
+            }
         }
         .map_err(fail)?;
         self.client(&client.client_id).await?.ok_or_else(|| StorageError::msg("the upserted client is missing"))
@@ -451,8 +458,7 @@ impl Storage for LaravelStorage {
         let c = self.conn()?;
         let before = micros(before);
         c.transaction(async |_| {
-            let tokens =
-                db::query!(c, "DELETE FROM oauth_tokens WHERE refresh_expires_at < {before}").delete().await?;
+            let tokens = db::query!(c, "DELETE FROM oauth_tokens WHERE refresh_expires_at < {before}").delete().await?;
             let codes = db::query!(
                 c,
                 "DELETE FROM oauth_codes WHERE expires_at < {before} AND NOT EXISTS

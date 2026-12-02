@@ -7,8 +7,8 @@
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use laravel::Application;
-use laravel::testing::prelude::*;
 use laravel::db;
+use laravel::testing::prelude::*;
 use oauth_provider::clients::Client;
 use oauth_provider::storage::{
     Access, Code, Connection, Exchange, NewCode, NewTokens, Result, Rotation, Storage, Swept, Tokens,

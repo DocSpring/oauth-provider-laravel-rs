@@ -201,10 +201,11 @@ async fn a_request_without_a_token_gets_the_challenge_that_starts_discovery() {
         r#"resource_metadata="http://localhost/.well-known/oauth-protected-resource/mcp""#,
     );
 
-    app.post("/mcp").token("exa_at_not-a-real-token").await.assert_status(401).assert_header_contains(
-        "www-authenticate",
-        "invalid_token",
-    );
+    app.post("/mcp")
+        .token("exa_at_not-a-real-token")
+        .await
+        .assert_status(401)
+        .assert_header_contains("www-authenticate", "invalid_token");
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -249,7 +250,18 @@ async fn the_whole_flow_connects_an_app_that_then_acts_as_the_user() {
     // The token acts as the person who approved, for the app they approved.
     app.post("/mcp").token(&access).await.assert_ok().assert_see(&format!("ada@example.com via {client_id}"));
 
-    // The code works once.
+    // Refreshing rotates both tokens; the old access token stops working.
+    let rotated = app
+        .post("/oauth/token")
+        .form([("grant_type", "refresh_token"), ("refresh_token", refresh.as_str()), ("client_id", client_id.as_str())])
+        .await;
+    rotated.assert_ok();
+    let new_access = rotated.json()["access_token"].as_str().unwrap().to_string();
+    app.post("/mcp").token(&new_access).await.assert_ok();
+    app.post("/mcp").token(&access).await.assert_status(401);
+
+    // The code works once. Replaying it means it leaked, so the whole connection is revoked (RFC 9700, section
+    // 4.14): the tokens issued from it stop working too.
     app.post("/oauth/token")
         .form([
             ("grant_type", "authorization_code"),
@@ -260,16 +272,7 @@ async fn the_whole_flow_connects_an_app_that_then_acts_as_the_user() {
         ])
         .await
         .assert_status(400);
-
-    // Refreshing rotates both tokens; the old access token stops working.
-    let rotated = app
-        .post("/oauth/token")
-        .form([("grant_type", "refresh_token"), ("refresh_token", refresh.as_str()), ("client_id", client_id.as_str())])
-        .await;
-    rotated.assert_ok();
-    let new_access = rotated.json()["access_token"].as_str().unwrap().to_string();
-    app.post("/mcp").token(&new_access).await.assert_ok();
-    app.post("/mcp").token(&access).await.assert_status(401);
+    app.post("/mcp").token(&new_access).await.assert_status(401);
 }
 
 #[tokio::test(flavor = "multi_thread")]

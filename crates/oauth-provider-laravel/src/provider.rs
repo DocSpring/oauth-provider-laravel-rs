@@ -61,7 +61,10 @@ impl<P> OAuthServiceProvider<P> {
     /// })
     /// ```
     #[must_use]
-    pub fn configure(mut self, configure: impl Fn(oauth_provider::Config) -> oauth_provider::Config + Send + Sync + 'static) -> Self {
+    pub fn configure(
+        mut self,
+        configure: impl Fn(oauth_provider::Config) -> oauth_provider::Config + Send + Sync + 'static,
+    ) -> Self {
         self.configure = Some(Arc::new(configure));
         self
     }
@@ -69,7 +72,7 @@ impl<P> OAuthServiceProvider<P> {
     fn final_config(&self, config: &LaravelConfig) -> oauth_provider::Config {
         let section = config.section::<OAuthConfig>();
         let app = &config.app;
-        let oauth = provider_config(&section, &app.url, &app.name);
+        let oauth = provider_config(section, &app.url, &app.name);
         match &self.configure {
             Some(configure) => configure(oauth),
             None => oauth,
@@ -136,9 +139,6 @@ pub async fn prune(
     console: &mut Console,
 ) -> laravel::Result<()> {
     let swept = oauth.prune(days).await?;
-    console.info(format!(
-        "Pruned {} tokens, {} codes and {} clients.",
-        swept.tokens, swept.codes, swept.clients
-    ));
+    console.info(format!("Pruned {} tokens, {} codes and {} clients.", swept.tokens, swept.codes, swept.clients));
     Ok(())
 }
