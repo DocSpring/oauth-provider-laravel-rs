@@ -25,7 +25,7 @@
 use std::marker::PhantomData;
 
 use laravel::auth::{Authenticatable, RequestGuard, UserProvider};
-use laravel::container::Inject;
+use laravel::container::Container;
 use laravel::http::{Middleware, Next, Request, Response, header};
 use oauth_provider::{Refusal, Verified};
 use serde::Serialize;
@@ -187,17 +187,21 @@ impl Middleware for RequireToken {
 /// A request guard that authenticates the user whose access token the request carries, for
 /// `Authenticate::via::<OAuthTokens<P>>()`, where `P` is the user provider your session guard uses, such as
 /// `model::Users<User>`. It needs `RequireToken` before it on the route, and finds no user without it.
-pub struct OAuthTokens<P>(PhantomData<fn() -> P>);
+/// `OAuthServiceProvider<P>` registers it.
+pub struct OAuthTokens<P> {
+    container: Container,
+    provider: PhantomData<fn() -> P>,
+}
+
+impl<P> OAuthTokens<P> {
+    pub(crate) fn new(container: Container) -> Self {
+        Self { container, provider: PhantomData }
+    }
+}
 
 impl<P> std::fmt::Debug for OAuthTokens<P> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str("OAuthTokens")
-    }
-}
-
-impl<P> Default for OAuthTokens<P> {
-    fn default() -> Self {
-        Self(PhantomData)
     }
 }
 
@@ -207,7 +211,9 @@ impl<P: UserProvider> RequestGuard for OAuthTokens<P> {
     async fn user(&self, request: &Request) -> laravel::Result<Option<P::User>> {
         let Some(grant) = request.extension::<Grant>() else { return Ok(None) };
         let Some(id) = id_of::<<P::User as Authenticatable>::Id>(grant.subject()) else { return Ok(None) };
-        let users: Inject<P> = laravel::container::resolve::<P>().await?;
+        // `__resolve` is how the session guard finds its provider too: `model::Users` builds itself, and any other
+        // provider comes from the container.
+        let users = P::__resolve(self.container.clone()).await?;
         users.find(&id).await
     }
 }

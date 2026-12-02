@@ -97,7 +97,7 @@ where
             let configure = configure.clone();
             async move { OAuth::from_config(app.config(), configure.as_ref()) }
         });
-        app.instance(OAuthTokens::<P>::default());
+        app.singleton(|container: Container| async move { Ok(OAuthTokens::<P>::new(container)) });
 
         let paths = endpoints::paths(&oauth);
         app.routing().routes(move |route| {
