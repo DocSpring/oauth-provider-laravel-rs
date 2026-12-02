@@ -100,7 +100,7 @@ as with any other protected page. Someone without an account can sign up on the 
 them back with `Redirect::intended`.
 
 The page is the view `oauth::authorize`. To restyle it, copy
-[`resources/views/authorize.html`](crates/oauth-provider-laravel/resources/views/authorize.html) to
+[`resources/views/authorize.html`](https://github.com/DocSpring/oauth-provider-laravel-rs/blob/main/crates/oauth-provider-laravel/resources/views/authorize.html) to
 `resources/views/vendor/oauth/authorize.html` in your application. It gets `client_name`, `client_id`, `about` (who
 the app is and where approving sends the person), `warning` (set when the app is unreviewed or borrows a known app's
 name), `scopes`, `user`, `service_name` and `hidden`, the fields the form must post back.
@@ -153,20 +153,19 @@ Add your own. Anyone can start an authorization with any client metadata documen
 ## Testing your application
 
 `oauth-provider-laravel`'s own tests run the whole flow through a test application: discovery, registration, consent,
-the code exchange, a protected route, refresh-token rotation and disconnection ([`tests/flow.rs`](crates/oauth-provider-laravel/tests/flow.rs)).
+the code exchange, a protected route, refresh-token rotation and disconnection ([`tests/flow.rs`](https://github.com/DocSpring/oauth-provider-laravel-rs/blob/main/crates/oauth-provider-laravel/tests/flow.rs)).
 They're a good starting point for yours. The storage passes oauth-provider's conformance suite on PostgreSQL, MySQL
 and SQLite, including the tests where requests race to spend one code or refresh token.
 
 ## Status and versioning
 
 This is 0.1, for Laravel Rust 0.1. Both are pre-1.0: a minor version (0.2) may break the API, a patch version
-won't. Every change is in the [changelog](CHANGELOG.md). The minimum supported Rust version is 1.99, as for Laravel
-for Rust.
+won't. Every change is in the [changelog](https://github.com/DocSpring/oauth-provider-laravel-rs/blob/main/CHANGELOG.md). The minimum supported Rust version is 1.99, as for Laravel Rust.
 
 ## Security
 
-Please report vulnerabilities privately: see [SECURITY.md](SECURITY.md).
+Please report vulnerabilities privately: see [SECURITY.md](https://github.com/DocSpring/oauth-provider-laravel-rs/blob/main/SECURITY.md).
 
 ## Licence
 
-Apache-2.0. See [LICENSE](LICENSE).
+Apache-2.0. See [LICENSE](https://github.com/DocSpring/oauth-provider-laravel-rs/blob/main/LICENSE).

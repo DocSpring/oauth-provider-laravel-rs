@@ -107,7 +107,7 @@ async fn sqlite_storage_conforms() {
     let n = std::sync::atomic::AtomicUsize::new(0);
     conforms("sqlite", || {
         let path = dir.path().join(format!("case-{}.db", n.fetch_add(1, std::sync::atomic::Ordering::SeqCst)));
-        format!("sqlite://{}?mode=rwc&journal_mode=wal&busy_timeout=30000", path.display())
+        format!("sqlite://{}?mode=rwc", path.display())
     })
     .await;
 }
