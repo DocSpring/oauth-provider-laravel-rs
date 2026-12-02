@@ -7,7 +7,7 @@ and the crate follows [semantic versioning](https://semver.org/).
 
 ## [0.1.0]
 
-The first release, for Laravel for Rust 0.1 and oauth-provider 0.1.
+The first release, for Laravel Rust 0.1 and oauth-provider 0.1.
 
 ### Added
 

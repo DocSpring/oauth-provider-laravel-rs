@@ -1,6 +1,6 @@
 [package]
 name = "oauth-provider-laravel"
-description = "An OAuth 2.1 authorization server for Laravel for Rust: MCP authorization, consent, tokens and a request guard, on oauth-provider."
+description = "An OAuth 2.1 authorization server for Laravel Rust: MCP authorization, consent, tokens and a request guard, on oauth-provider."
 readme = "README.md"
 keywords = ["laravel", "oauth", "mcp", "authorization", "passport"]
 categories = ["authentication", "web-programming::http-server"]

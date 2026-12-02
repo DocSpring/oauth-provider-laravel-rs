@@ -1,12 +1,12 @@
 # oauth-provider-laravel
 
-An OAuth 2.1 authorization server for [Laravel for Rust](https://laravel.com/rust) applications, so Claude,
+An OAuth 2.1 authorization server for [Laravel Rust](https://laravel.com/rust) applications, so Claude,
 ChatGPT, Cursor, VS Code, Codex and other MCP clients can connect to your application's MCP server, or any API it
 serves, with a sign-in and a consent page.
 
 It's the Laravel package for [oauth-provider](https://github.com/DocSpring/oauth-provider-rs), which implements the
 [MCP authorization spec](https://modelcontextprotocol.io/specification/draft/basic/authorization). Think of it as
-Laravel Passport plus laravel/mcp's `Mcp::oauthRoutes()`, for Laravel for Rust. Your application keeps its own
+Laravel Passport plus laravel/mcp's `Mcp::oauthRoutes()`, for Laravel Rust. Your application keeps its own
 users, sign-in and database.
 
 DocSpring maintains it. It's a community package, not an official Laravel one.
@@ -159,7 +159,7 @@ and SQLite, including the tests where requests race to spend one code or refresh
 
 ## Status and versioning
 
-This is 0.1, for Laravel for Rust 0.1. Both are pre-1.0: a minor version (0.2) may break the API, a patch version
+This is 0.1, for Laravel Rust 0.1. Both are pre-1.0: a minor version (0.2) may break the API, a patch version
 won't. Every change is in the [changelog](CHANGELOG.md). The minimum supported Rust version is 1.99, as for Laravel
 for Rust.
 
