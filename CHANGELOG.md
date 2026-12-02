@@ -26,6 +26,6 @@ The first release, for Laravel Rust 0.1 and oauth-provider 0.1.
   scopes from, and puts the token's `Grant` in the request.
 - `OAuth::connections`, `disconnect` and `disconnect_all`, for a connected-apps settings page.
 
-[Unreleased]: https://github.com/DocSpring/oauth-provider-laravel-rs/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/DocSpring/oauth-provider-laravel-rs/compare/v0.1.1...HEAD
 [0.1.1]: https://github.com/DocSpring/oauth-provider-laravel-rs/releases/tag/v0.1.1
 [0.1.0]: https://github.com/DocSpring/oauth-provider-laravel-rs/releases/tag/v0.1.0
