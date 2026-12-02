@@ -13,6 +13,10 @@ repository.workspace = true
 homepage.workspace = true
 authors.workspace = true
 
+# Laravel Rust 0.1.4 compiles its database layer only with a driver (laravel/rust-framework#419).
+[package.metadata.docs.rs]
+all-features = true
+
 [features]
 default = []
 ## PostgreSQL storage.

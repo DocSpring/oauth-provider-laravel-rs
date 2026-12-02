@@ -35,7 +35,7 @@ jobs:
       - name: The crate's README matches the repository's
         run: diff README.md crates/oauth-provider-laravel/README.md
       - name: The crate packages and builds on its own
-        run: cargo publish --dry-run --locked -p oauth-provider-laravel
+        run: cargo publish --dry-run --locked -p oauth-provider-laravel --features sqlite
 
   test:
     runs-on: ubuntu-latest

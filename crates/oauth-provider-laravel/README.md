@@ -34,6 +34,9 @@ DocSpring maintains it. It's a community package, not an official Laravel one.
 cargo add oauth-provider-laravel --features postgres   # or mysql, or sqlite
 ```
 
+Turn on the feature for your application's database: `postgres`, `mysql` (MySQL and MariaDB) or `sqlite`. It needs
+one.
+
 Register the service provider in `src/app.rs`, with the user provider your session guard uses:
 
 ```rust,ignore
