@@ -60,6 +60,9 @@ laravel migrate
 That's all the configuration a new application needs: the issuer is `APP_URL`, and the protected resource is the MCP
 server at `<APP_URL>/mcp`.
 
+[`examples/mcp-server`](https://github.com/DocSpring/oauth-provider-laravel-rs/tree/main/examples/mcp-server) is a
+whole application set up this way, with a sign-in page and an MCP server that Claude Code can connect to.
+
 ## Protecting your MCP server
 
 Put `RequireToken` and the `OAuthTokens` guard on the route, `RequireToken` first:
