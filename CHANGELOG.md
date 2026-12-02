@@ -5,6 +5,8 @@ and the crate follows [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-03
+
 ### Added
 
 - `OAUTH_AUTHORIZATION_ENDPOINT`: the consent page's URL, for an issuer on another host than the web app's sessions
@@ -25,4 +27,5 @@ The first release, for Laravel Rust 0.1 and oauth-provider 0.1.
 - `OAuth::connections`, `disconnect` and `disconnect_all`, for a connected-apps settings page.
 
 [Unreleased]: https://github.com/DocSpring/oauth-provider-laravel-rs/compare/v0.1.0...HEAD
+[0.1.1]: https://github.com/DocSpring/oauth-provider-laravel-rs/releases/tag/v0.1.1
 [0.1.0]: https://github.com/DocSpring/oauth-provider-laravel-rs/releases/tag/v0.1.0
