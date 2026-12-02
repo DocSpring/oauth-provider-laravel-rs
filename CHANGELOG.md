@@ -5,6 +5,11 @@ and the crate follows [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- `OAUTH_AUTHORIZATION_ENDPOINT`: the consent page's URL, for an issuer on another host than the web app's sessions
+  (`<issuer>/oauth/authorize` when unset).
+
 ## [0.1.0] - 2026-12-02
 
 The first release, for Laravel Rust 0.1 and oauth-provider 0.1.
