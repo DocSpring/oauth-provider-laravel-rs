@@ -471,10 +471,12 @@ impl Storage for LaravelStorage {
                 if !family_revoked(&c, &family).await? {
                     revoked.families += 1;
                 }
-                revoked.codes +=
-                    db::query!(c, "UPDATE oauth_codes SET used_at = {at} WHERE family_id = {family} AND used_at IS NULL")
-                        .update()
-                        .await?;
+                revoked.codes += db::query!(
+                    c,
+                    "UPDATE oauth_codes SET used_at = {at} WHERE family_id = {family} AND used_at IS NULL"
+                )
+                .update()
+                .await?;
                 revoked.tokens += revoke_locked(&c, &family, at).await?;
             }
             Ok(revoked)
