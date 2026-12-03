@@ -19,8 +19,8 @@ use chrono::{DateTime, Duration, Utc};
 use laravel::db::{self, AnyConnection as Connection, AnyRow, Driver};
 use oauth_provider::clients::{Client, Registration};
 use oauth_provider::storage::{
-    Access, Code, Connection as OAuthConnection, Exchange, NewCode, NewTokens, Result, Rotation, Storage, StorageError,
-    Swept, Tokens,
+    Access, Code, Connection as OAuthConnection, Exchange, NewCode, NewTokens, Result, Revoked, Rotation, Storage,
+    StorageError, Swept, Tokens,
 };
 use sha2::{Digest, Sha256};
 
@@ -454,6 +454,37 @@ impl Storage for LaravelStorage {
         self.disconnect_where(subject, None, at).await
     }
 
+    async fn disconnect_resource(&self, subject: &str, resource: &str, at: DateTime<Utc>) -> Result<Revoked> {
+        let c = self.conn()?;
+        let at = micros(at);
+        // Locked in one order, as `disconnect_where` does.
+        let first = Self::resource_families(&c, subject, resource).await.map_err(fail)?;
+        c.transaction(async |_| {
+            for family in &first {
+                lock_family(&c, family).await?;
+            }
+            let mut revoked = Revoked::default();
+            for family in Self::resource_families(&c, subject, resource).await? {
+                if !first.contains(&family) {
+                    lock_family(&c, &family).await?;
+                }
+                if !family_revoked(&c, &family).await? {
+                    revoked.families += 1;
+                }
+                revoked.codes += db::query!(
+                    c,
+                    "UPDATE oauth_codes SET used_at = {at} WHERE family_id = {family} AND used_at IS NULL"
+                )
+                .update()
+                .await?;
+                revoked.tokens += revoke_locked(&c, &family, at).await?;
+            }
+            Ok(revoked)
+        })
+        .await
+        .map_err(fail)
+    }
+
     async fn sweep(&self, before: DateTime<Utc>) -> Result<Swept> {
         let c = self.conn()?;
         let before = micros(before);
@@ -489,6 +520,27 @@ impl Storage for LaravelStorage {
 }
 
 impl LaravelStorage {
+    /// The families of `subject`'s codes and tokens for `resource`, sorted.
+    async fn resource_families(c: &Connection, subject: &str, resource: &str) -> laravel::Result<Vec<String>> {
+        let mut families = db::query!(
+            c,
+            "SELECT DISTINCT family_id FROM oauth_codes WHERE subject = {subject} AND resource = {resource}"
+        )
+        .select_as::<String>()
+        .await?;
+        families.extend(
+            db::query!(
+                c,
+                "SELECT DISTINCT family_id FROM oauth_tokens WHERE subject = {subject} AND resource = {resource}"
+            )
+            .select_as::<String>()
+            .await?,
+        );
+        families.sort();
+        families.dedup();
+        Ok(families)
+    }
+
     async fn families_of(c: &Connection, subject: &str, key: Option<&str>) -> laravel::Result<Vec<String>> {
         let mut families = match key {
             Some(key) => {
