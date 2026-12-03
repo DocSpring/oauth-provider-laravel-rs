@@ -5,6 +5,20 @@ and the crate follows [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-04
+
+### Added
+
+- `OAuth::disconnect_resource(subject, resource)`, and `LaravelStorage` implements oauth-provider 0.1.4's
+  `Storage::disconnect_resource`: ends every connection someone has to one resource, whatever the app (their tokens
+  and families revoked, their codes not yet exchanged spent), and leaves their other resources alone. It returns what
+  it revoked (`oauth_provider::storage::Revoked`), and zeroes when called again. For taking away access to a
+  staff-only endpoint without SQL against the `oauth_*` tables.
+
+### Changed
+
+- Needs oauth-provider 0.1.4.
+
 ## [0.1.1] - 2026-12-03
 
 ### Added
@@ -26,6 +40,7 @@ The first release, for Laravel Rust 0.1 and oauth-provider 0.1.
   scopes from, and puts the token's `Grant` in the request.
 - `OAuth::connections`, `disconnect` and `disconnect_all`, for a connected-apps settings page.
 
-[Unreleased]: https://github.com/DocSpring/oauth-provider-laravel-rs/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/DocSpring/oauth-provider-laravel-rs/compare/v0.1.2...HEAD
+[0.1.2]: https://github.com/DocSpring/oauth-provider-laravel-rs/releases/tag/v0.1.2
 [0.1.1]: https://github.com/DocSpring/oauth-provider-laravel-rs/releases/tag/v0.1.1
 [0.1.0]: https://github.com/DocSpring/oauth-provider-laravel-rs/releases/tag/v0.1.0

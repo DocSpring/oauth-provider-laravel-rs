@@ -11,7 +11,7 @@ use laravel::db;
 use laravel::testing::prelude::*;
 use oauth_provider::clients::Client;
 use oauth_provider::storage::{
-    Access, Code, Connection, Exchange, NewCode, NewTokens, Result, Rotation, Storage, Swept, Tokens,
+    Access, Code, Connection, Exchange, NewCode, NewTokens, Result, Revoked, Rotation, Storage, Swept, Tokens,
 };
 use oauth_provider_laravel::LaravelStorage;
 
@@ -66,6 +66,9 @@ impl Storage for InApp {
     }
     async fn disconnect_all(&self, subject: &str, at: DateTime<Utc>) -> Result<u64> {
         self.app.scope(async || self.storage.disconnect_all(subject, at).await).await
+    }
+    async fn disconnect_resource(&self, subject: &str, resource: &str, at: DateTime<Utc>) -> Result<Revoked> {
+        self.app.scope(async || self.storage.disconnect_resource(subject, resource, at).await).await
     }
     async fn sweep(&self, before: DateTime<Utc>) -> Result<Swept> {
         self.app.scope(async || self.storage.sweep(before).await).await

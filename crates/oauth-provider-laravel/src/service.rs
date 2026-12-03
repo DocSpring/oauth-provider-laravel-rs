@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use chrono::Utc;
 use laravel::config::Config as LaravelConfig;
-use oauth_provider::storage::Connection;
+use oauth_provider::storage::{Connection, Revoked};
 use oauth_provider::{Config, Prefixes, Provider, Storage};
 
 use crate::config::OAuthConfig;
@@ -122,6 +122,25 @@ impl OAuth {
     /// A database error.
     pub async fn disconnect_all(&self, subject: &str) -> laravel::Result<u64> {
         self.storage.disconnect_all(subject, Utc::now()).await.map_err(storage_error)
+    }
+
+    /// Ends every connection this person has to one resource, whatever the app: their access and refresh tokens for
+    /// it stop working, and a code they approved for it but no app has exchanged yet can't be. Their connections to
+    /// other resources stay. For taking away access to one endpoint, such as a staff-only one when someone stops being
+    /// staff. Returns what it revoked; calling it again returns zeroes.
+    ///
+    /// ```no_run
+    /// # async fn example(oauth: &oauth_provider_laravel::OAuth) -> laravel::Result<()> {
+    /// let revoked = oauth.disconnect_resource("user-pid", "https://mcp.example.com/mcp/admin").await?;
+    /// println!("{} connections revoked", revoked.families);
+    /// # Ok(())
+    /// # }
+    /// ```
+    ///
+    /// # Errors
+    /// A database error.
+    pub async fn disconnect_resource(&self, subject: &str, resource: &str) -> laravel::Result<Revoked> {
+        self.provider.disconnect_resource(subject, resource).await.map_err(storage_error)
     }
 
     /// Deletes what's no use any more: tokens whose refresh token expired, codes and families nothing refers to,
