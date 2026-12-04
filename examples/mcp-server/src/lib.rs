@@ -16,10 +16,12 @@ use crate::models::User;
 /// The users the session guard and the OAuth tokens both sign in.
 pub type Users = model::Users<User>;
 
+laravel::db::migrations!(fn migrations = "database/migrations");
+
 /// The application, as `main` runs it.
 pub fn configure() -> ApplicationBuilder {
     Application::configure()
-        .with_migrations(laravel::db::migrations!("database/migrations"))
+        .with_migrations(migrations())
         .with_providers(|providers| {
             // The authorization server: discovery, registration, the consent page, tokens and the OAuth tables.
             providers.add(OAuthServiceProvider::<Users>::new());

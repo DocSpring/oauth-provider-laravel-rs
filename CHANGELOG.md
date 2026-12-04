@@ -5,6 +5,11 @@ and the crate follows [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- Needs laravel-rust 0.2, so applications on Laravel Rust 0.2 can install it. `migrations()` is unchanged; it now
+  wraps laravel-rust 0.2's module-level `migrations!` declaration.
+
 ## [0.1.2] - 2026-12-04
 
 ### Added
