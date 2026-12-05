@@ -109,7 +109,33 @@ The page is the view `oauth::authorize`. To restyle it, copy
 [`resources/views/authorize.html`](https://github.com/DocSpring/oauth-provider-laravel-rs/blob/main/crates/oauth-provider-laravel/resources/views/authorize.html) to
 `resources/views/vendor/oauth/authorize.html` in your application. It gets `client_name`, `client_id`, `about` (who
 the app is and where approving sends the person), `warning` (set when the app is unreviewed or borrows a known app's
-name), `scopes`, `user`, `service_name` and `hidden`, the fields the form must post back.
+name), `notice` (your `grant_scopes` hook's warning, below), `scopes` (what's granted), `user`, `service_name` and
+`hidden`, the fields the form must post back.
+
+### Choosing what may be granted
+
+By default the page grants the scopes the app asked for. To decide per person, set a hook: it gets the signed-in
+user and the checked request (its app, `resource` and `scopes`), and returns the scopes to grant, with a warning for
+the page if you like, or a refusal the page shows. Scopes in `restrict_scopes` are granted only by the hook: without
+one they're never granted, whatever the app asks for.
+
+```rust
+OAuthServiceProvider::<model::Users<User>>::new()
+    .restrict_scopes(&["admin"])
+    .grant_scopes(|user, req| {
+        if req.resource.ends_with("/mcp/admin") {
+            if !user.staff {
+                return Err("Admin access is only for staff.".into());
+            }
+            Ok(ScopeGrant::new(&["admin"]).with_warning("This app could act on every account, as you."))
+        } else {
+            Ok(ScopeGrant::new(&["mcp"]))
+        }
+    })
+```
+
+The page lists what the hook grants and its form carries it. An approval that asks for anything else is refused,
+so editing the form in the browser can't widen what the hook allowed. A hook that returns an error grants nothing.
 
 ## Configuration
 
