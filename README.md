@@ -119,7 +119,7 @@ user and the checked request (its app, `resource` and `scopes`), and returns the
 the page if you like, or a refusal the page shows. Scopes in `restrict_scopes` are granted only by the hook: without
 one they're never granted, whatever the app asks for.
 
-```rust
+```rust,ignore
 OAuthServiceProvider::<model::Users<User>>::new()
     .restrict_scopes(&["admin"])
     .grant_scopes(|user, req| {
