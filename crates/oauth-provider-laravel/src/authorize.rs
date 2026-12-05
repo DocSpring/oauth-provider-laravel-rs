@@ -16,6 +16,7 @@ use oauth_provider::{AuthorizationRequest, parse_params};
 use serde::Serialize;
 
 use crate::guard::subject;
+use crate::scopes::{ScopeGrant, ScopePolicy, same_scopes};
 use crate::service::OAuth;
 
 /// The consent page's headers: never cached, never framed, and a Referer only to this site, so the form posts with
@@ -53,14 +54,25 @@ struct Field {
     value: String,
 }
 
-/// What the consent view gets.
-fn consent<U: Authenticatable + Serialize>(oauth: &OAuth, req: &AuthorizationRequest, user: &U) -> Response {
+/// What the consent view gets: the scopes are what's granted, and the form carries them in place of the request's.
+fn consent<U: Authenticatable + Serialize>(
+    oauth: &OAuth,
+    req: &AuthorizationRequest,
+    grant: &ScopeGrant,
+    user: &U,
+) -> Response {
     let config = oauth.config();
     let screen = oauth.provider().consent(req);
     let about = screen.about(&config.service_name);
     let warning = screen.warning();
-    let hidden: Vec<Field> =
-        req.params.iter().map(|(name, value)| Field { name: name.clone(), value: value.clone() }).collect();
+    let notice = grant.warning.clone();
+    let hidden: Vec<Field> = req
+        .params
+        .iter()
+        .filter(|(name, _)| name != "scope")
+        .map(|(name, value)| Field { name: name.clone(), value: value.clone() })
+        .chain((!grant.scopes.is_empty()).then(|| Field { name: "scope".into(), value: grant.scopes.join(" ") }))
+        .collect();
     let client = &req.client;
     page(
         laravel::view(
@@ -72,7 +84,8 @@ fn consent<U: Authenticatable + Serialize>(oauth: &OAuth, req: &AuthorizationReq
                 client_uri => client.client_uri.clone(),
                 about,
                 warning,
-                scopes => req.scopes.clone(),
+                notice,
+                scopes => grant.scopes.clone(),
                 hidden,
                 user,
             },
@@ -81,8 +94,14 @@ fn consent<U: Authenticatable + Serialize>(oauth: &OAuth, req: &AuthorizationReq
     )
 }
 
-/// `GET /oauth/authorize`: checks the request and shows the consent page to the signed-in person.
-pub async fn show<P>(oauth: Inject<OAuth>, auth: Auth<P::User>, request: Request) -> laravel::Result<Response>
+/// `GET /oauth/authorize`: checks the request and shows the consent page to the signed-in person, with what they may
+/// grant ([`crate::scopes`]).
+pub async fn show<P>(
+    oauth: Inject<OAuth>,
+    policy: Inject<ScopePolicy<P::User>>,
+    auth: Auth<P::User>,
+    request: Request,
+) -> laravel::Result<Response>
 where
     P: UserProvider,
     P::User: Serialize,
@@ -96,11 +115,20 @@ where
         Err(e) => return Ok(error_page(e.status, &e.message)),
     };
     let Some(user) = auth.user().await? else { laravel::abort!(401) };
-    Ok(consent(&oauth, &req, &user))
+    match policy.grant(&user, &req, &oauth.config().scopes) {
+        Ok(grant) => Ok(consent(&oauth, &req, &grant, &user)),
+        Err(why) => Ok(error_page(403, &why)),
+    }
 }
 
-/// `POST /oauth/authorize`: approves or denies, then sends the person back to the app.
-pub async fn decide<P>(oauth: Inject<OAuth>, auth: Auth<P::User>, mut request: Request) -> laravel::Result<Response>
+/// `POST /oauth/authorize`: approves or denies, then sends the person back to the app. An approval grants what the
+/// consent page showed: one that asks for other scopes than the person may grant is refused.
+pub async fn decide<P>(
+    oauth: Inject<OAuth>,
+    policy: Inject<ScopePolicy<P::User>>,
+    auth: Auth<P::User>,
+    mut request: Request,
+) -> laravel::Result<Response>
 where
     P: UserProvider,
 {
@@ -118,9 +146,23 @@ where
     let Some(user) = auth.user().await? else { laravel::abort!(401) };
     match form.get("decision").map(String::as_str) {
         Some("approve") => {
+            let grant = match policy.grant(&user, &req, &oauth.config().scopes) {
+                Ok(grant) => grant,
+                Err(why) => return Ok(error_page(403, &why)),
+            };
+            if !same_scopes(&grant.scopes, &req.scopes) {
+                return Ok(error_page(
+                    403,
+                    &format!(
+                        "The app asked for \"{}\", and this account can grant \"{}\" here. Start connecting it again.",
+                        req.scopes.join(" "),
+                        grant.scopes.join(" ")
+                    ),
+                ));
+            }
             let to = oauth
                 .provider()
-                .approve(&req, &subject(&user), &req.scopes)
+                .approve(&req, &subject(&user), &grant.scopes)
                 .await
                 .map_err(crate::service::storage_error)?;
             back_to_app(&to)

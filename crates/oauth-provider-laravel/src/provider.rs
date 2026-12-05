@@ -12,6 +12,7 @@ use serde::Serialize;
 
 use crate::config::OAuthConfig;
 use crate::guard::OAuthTokens;
+use crate::scopes::{ScopeGrant, ScopePolicy};
 use crate::service::{Configure, OAuth, provider_config};
 use crate::{authorize, endpoints};
 
@@ -26,24 +27,25 @@ use crate::{authorize, endpoints};
 ///         providers.add(OAuthServiceProvider::<model::Users<User>>::new());
 ///     })
 /// ```
-pub struct OAuthServiceProvider<P> {
+pub struct OAuthServiceProvider<P: UserProvider> {
     configure: Option<Configure>,
+    scopes: ScopePolicy<P::User>,
     provider: PhantomData<fn() -> P>,
 }
 
-impl<P> std::fmt::Debug for OAuthServiceProvider<P> {
+impl<P: UserProvider> std::fmt::Debug for OAuthServiceProvider<P> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("OAuthServiceProvider").finish_non_exhaustive()
     }
 }
 
-impl<P> Default for OAuthServiceProvider<P> {
+impl<P: UserProvider> Default for OAuthServiceProvider<P> {
     fn default() -> Self {
-        Self { configure: None, provider: PhantomData }
+        Self { configure: None, scopes: ScopePolicy::default(), provider: PhantomData }
     }
 }
 
-impl<P> OAuthServiceProvider<P> {
+impl<P: UserProvider> OAuthServiceProvider<P> {
     /// The provider, configured from the environment (`OAuthConfig`).
     #[must_use]
     pub fn new() -> Self {
@@ -66,6 +68,43 @@ impl<P> OAuthServiceProvider<P> {
         configure: impl Fn(oauth_provider::Config) -> oauth_provider::Config + Send + Sync + 'static,
     ) -> Self {
         self.configure = Some(Arc::new(configure));
+        self
+    }
+
+    /// Decides what the signed-in person may grant on the consent page, in place of the scopes the app asked for:
+    /// narrow them, change them, or refuse with a message the page shows ([`crate::scopes`]). The consent page shows
+    /// what the hook grants, and an approval that asks for anything else is refused.
+    ///
+    /// ```ignore
+    /// OAuthServiceProvider::<model::Users<User>>::new()
+    ///     .restrict_scopes(&["admin"])
+    ///     .grant_scopes(|user, req| {
+    ///         if req.resource.ends_with("/mcp/admin") {
+    ///             if user.staff {
+    ///                 Ok(ScopeGrant::default().and_restricted(&["admin"]))
+    ///             } else {
+    ///                 Err("Only staff can connect here.".into())
+    ///             }
+    ///         } else {
+    ///             Ok(ScopeGrant::new(&["mcp"]))
+    ///         }
+    ///     })
+    /// ```
+    #[must_use]
+    pub fn grant_scopes(
+        mut self,
+        hook: impl Fn(&P::User, &oauth_provider::AuthorizationRequest) -> Result<ScopeGrant, String> + Send + Sync + 'static,
+    ) -> Self {
+        self.scopes.hook = Some(Arc::new(hook));
+        self
+    }
+
+    /// Scopes only the [`grant_scopes`](Self::grant_scopes) hook can grant, by naming them
+    /// ([`ScopeGrant::and_restricted`]): without a hook, the consent page never grants them, whatever the app asks for.
+    /// Each must be one of the server's scopes, or the application doesn't boot.
+    #[must_use]
+    pub fn restrict_scopes<S: AsRef<str>>(mut self, scopes: &[S]) -> Self {
+        self.scopes.restricted.extend(scopes.iter().map(|s| s.as_ref().to_string()));
         self
     }
 
@@ -101,6 +140,11 @@ where
             async move { OAuth::from_config(app.config(), configure.as_ref()) }
         });
         app.singleton(|container: Container| async move { Ok(OAuthTokens::<P>::new(container)) });
+        let scopes = self.scopes.clone();
+        app.singleton(move |_: Container| {
+            let scopes = scopes.clone();
+            async move { Ok(scopes) }
+        });
 
         let paths = endpoints::paths(&oauth);
         app.routing().routes(move |route| {
@@ -124,7 +168,14 @@ where
 
     async fn boot(&self, app: &Container) -> laravel::Result<()> {
         // Build the provider now, so a bad configuration stops the application from starting.
-        app.resolve::<OAuth>().await?;
+        let oauth = app.resolve::<OAuth>().await?;
+        // A restricted scope the server doesn't have (a typo, another case) would restrict nothing.
+        if let Some(missing) = self.scopes.restricted.iter().find(|s| !oauth.config().scopes.contains(s)) {
+            return Err(laravel::Error::msg(format!(
+                "restrict_scopes names \"{missing}\", which isn't one of the OAuth server's scopes ({})",
+                oauth.config().scopes.join(", ")
+            )));
+        }
         Ok(())
     }
 }

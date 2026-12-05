@@ -5,12 +5,14 @@ pub mod config;
 pub mod endpoints;
 pub mod guard;
 pub mod provider;
+pub mod scopes;
 pub mod service;
 pub mod storage;
 
 pub use config::OAuthConfig;
 pub use guard::{Grant, OAuthTokens, RequireToken, subject};
 pub use provider::OAuthServiceProvider;
+pub use scopes::ScopeGrant;
 pub use service::OAuth;
 pub use storage::LaravelStorage;
 
