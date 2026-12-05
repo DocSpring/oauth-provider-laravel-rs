@@ -9,7 +9,7 @@ use laravel::Application;
 use laravel::auth::{Authenticatable, Authenticate, Authenticated, UserProvider};
 use laravel::hash::PasswordHash;
 use laravel::testing::prelude::*;
-use oauth_provider_laravel::{Grant, OAuthServiceProvider, OAuthTokens, RequireToken};
+use oauth_provider_laravel::{Grant, OAuthServiceProvider, OAuthTokens, RequireToken, ScopeGrant};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 
@@ -72,6 +72,14 @@ async fn app(dir: &tempfile::TempDir) -> Application {
 }
 
 async fn app_with(dir: &tempfile::TempDir, env: &[(&str, &str)]) -> Application {
+    app_providing(dir, env, OAuthServiceProvider::<Users>::new()).await
+}
+
+async fn app_providing(
+    dir: &tempfile::TempDir,
+    env: &[(&str, &str)],
+    oauth: OAuthServiceProvider<Users>,
+) -> Application {
     let url = format!("sqlite://{}?mode=rwc", dir.path().join("app.db").display());
     let app = Application::configure()
         .for_testing(env!("CARGO_MANIFEST_DIR"))
@@ -83,8 +91,8 @@ async fn app_with(dir: &tempfile::TempDir, env: &[(&str, &str)]) -> Application 
             ("OAUTH_TOKEN_PREFIX", "exa_"),
         ])
         .with_envs(env.iter().copied())
-        .with_providers(|providers| {
-            providers.add(OAuthServiceProvider::<Users>::new());
+        .with_providers(move |providers| {
+            providers.add(oauth);
         })
         .with_services(|app| {
             app.instance(Users);
@@ -352,4 +360,77 @@ async fn connections_can_be_listed_and_ended() {
     let revoked = app.scope(async || oauth.disconnect(&subject, &client_id).await).await.unwrap();
     assert_eq!(revoked, 1);
     app.post("/mcp").token(&access).await.assert_status(401);
+}
+
+/// Every scope the tests below ask for.
+const SCOPES: &[(&str, &str)] = &[("OAUTH_SCOPES", "mcp,admin,profile,broken")];
+
+/// The consent page for this scope, as the signed-in person sees it.
+async fn consent_page(app: &Application, client_id: &str, scope: &str) -> laravel::testing::TestResponse {
+    app.get(format!("/oauth/authorize?{}", query(&authorize_params(client_id, scope)))).acting_as(&ada()).await
+}
+
+/// Approves this scope, and returns the response as it is.
+async fn approve(app: &Application, client_id: &str, scope: &str) -> laravel::testing::TestResponse {
+    let mut form = authorize_params(client_id, scope);
+    form.push(("decision", "approve".into()));
+    app.post("/oauth/authorize").acting_as(&ada()).form(form).await
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_restricted_scope_is_never_granted_without_a_hook() {
+    let dir = tempfile::tempdir().unwrap();
+    let app = app_providing(&dir, SCOPES, OAuthServiceProvider::<Users>::new().restrict_scopes(&["admin"])).await;
+    let client_id = register(&app).await;
+
+    // Asked for alone, nothing can be granted.
+    consent_page(&app, &client_id, "admin").await.assert_status(403).assert_see("can't grant what the app asked for");
+    approve(&app, &client_id, "admin").await.assert_status(403);
+
+    // Asked for with another scope, the page grants the other one, and its form carries only that.
+    let page = consent_page(&app, &client_id, "mcp admin").await;
+    page.assert_ok().assert_see("<code>mcp</code>").assert_dont_see("<code>admin</code>");
+    page.assert_see(r#"name="scope" value="mcp""#);
+    // An approval that still asks for both, as an edited form would, is refused.
+    approve(&app, &client_id, "mcp admin").await.assert_status(403).assert_see("this account can grant");
+    let back = decide(&app, &client_id, "mcp", "approve").await;
+    assert!(back.contains_key("code"), "{back:?}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_hook_decides_what_the_person_may_grant() {
+    let dir = tempfile::tempdir().unwrap();
+    let oauth = OAuthServiceProvider::<Users>::new().restrict_scopes(&["admin"]).grant_scopes(|user, req| {
+        if req.scopes.iter().any(|s| s == "admin") {
+            if user.email == "ada@example.com" {
+                Ok(ScopeGrant::new(&["admin"]).with_warning("Admin access: this app could act on every account."))
+            } else {
+                Err("Only staff can grant admin.".into())
+            }
+        } else if req.scopes.iter().any(|s| s == "broken") {
+            Err("The hook failed.".into())
+        } else {
+            Ok(ScopeGrant::new(&["mcp"]))
+        }
+    });
+    let app = app_providing(&dir, SCOPES, oauth).await;
+    let client_id = register(&app).await;
+
+    // The hook grants a restricted scope, with its warning on the page.
+    consent_page(&app, &client_id, "admin")
+        .await
+        .assert_ok()
+        .assert_see("<code>admin</code>")
+        .assert_see("Admin access: this app could act on every account.");
+    let back = decide(&app, &client_id, "admin", "approve").await;
+    assert!(back.contains_key("code"), "{back:?}");
+
+    // It narrows what was asked for: the page and the approval grant `mcp` alone.
+    consent_page(&app, &client_id, "mcp profile").await.assert_ok().assert_dont_see("<code>profile</code>");
+    approve(&app, &client_id, "mcp profile").await.assert_status(403);
+    decide(&app, &client_id, "mcp", "approve").await;
+
+    // A refusal, or a hook that fails, grants nothing: the page shows why.
+    consent_page(&app, &client_id, "broken").await.assert_status(403).assert_see("The hook failed.");
+    approve(&app, &client_id, "broken").await.assert_status(403);
 }

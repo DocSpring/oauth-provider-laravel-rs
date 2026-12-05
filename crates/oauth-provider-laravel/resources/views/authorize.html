@@ -28,6 +28,7 @@
     <h1>Connect {{ client_name }} to {{ service_name }}?</h1>
     <p>{{ about }}</p>
     {% if warning %}<p class="warning" role="alert">{{ warning }}</p>{% endif %}
+    {% if notice %}<p class="warning" role="alert">{{ notice }}</p>{% endif %}
     {% if scopes %}
     <p class="muted">It asks for:</p>
     <ul>{% for scope in scopes %}<li><code>{{ scope }}</code></li>{% endfor %}</ul>
