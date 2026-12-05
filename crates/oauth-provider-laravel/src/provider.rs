@@ -80,7 +80,11 @@ impl<P: UserProvider> OAuthServiceProvider<P> {
     ///     .restrict_scopes(&["admin"])
     ///     .grant_scopes(|user, req| {
     ///         if req.resource.ends_with("/mcp/admin") {
-    ///             if user.staff { Ok(ScopeGrant::new(&["admin"])) } else { Err("Only staff can connect here.".into()) }
+    ///             if user.staff {
+    ///                 Ok(ScopeGrant::default().and_restricted(&["admin"]))
+    ///             } else {
+    ///                 Err("Only staff can connect here.".into())
+    ///             }
     ///         } else {
     ///             Ok(ScopeGrant::new(&["mcp"]))
     ///         }
@@ -95,8 +99,9 @@ impl<P: UserProvider> OAuthServiceProvider<P> {
         self
     }
 
-    /// Scopes only the [`grant_scopes`](Self::grant_scopes) hook can grant: without a hook, the consent page never
-    /// grants them, whatever the app asks for.
+    /// Scopes only the [`grant_scopes`](Self::grant_scopes) hook can grant, by naming them
+    /// ([`ScopeGrant::and_restricted`]): without a hook, the consent page never grants them, whatever the app asks for.
+    /// Each must be one of the server's scopes, or the application doesn't boot.
     #[must_use]
     pub fn restrict_scopes<S: AsRef<str>>(mut self, scopes: &[S]) -> Self {
         self.scopes.restricted.extend(scopes.iter().map(|s| s.as_ref().to_string()));
@@ -163,7 +168,14 @@ where
 
     async fn boot(&self, app: &Container) -> laravel::Result<()> {
         // Build the provider now, so a bad configuration stops the application from starting.
-        app.resolve::<OAuth>().await?;
+        let oauth = app.resolve::<OAuth>().await?;
+        // A restricted scope the server doesn't have (a typo, another case) would restrict nothing.
+        if let Some(missing) = self.scopes.restricted.iter().find(|s| !oauth.config().scopes.contains(s)) {
+            return Err(laravel::Error::msg(format!(
+                "restrict_scopes names \"{missing}\", which isn't one of the OAuth server's scopes ({})",
+                oauth.config().scopes.join(", ")
+            )));
+        }
         Ok(())
     }
 }

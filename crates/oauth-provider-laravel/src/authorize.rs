@@ -115,7 +115,7 @@ where
         Err(e) => return Ok(error_page(e.status, &e.message)),
     };
     let Some(user) = auth.user().await? else { laravel::abort!(401) };
-    match policy.grant(&user, &req) {
+    match policy.grant(&user, &req, &oauth.config().scopes) {
         Ok(grant) => Ok(consent(&oauth, &req, &grant, &user)),
         Err(why) => Ok(error_page(403, &why)),
     }
@@ -146,7 +146,7 @@ where
     let Some(user) = auth.user().await? else { laravel::abort!(401) };
     match form.get("decision").map(String::as_str) {
         Some("approve") => {
-            let grant = match policy.grant(&user, &req) {
+            let grant = match policy.grant(&user, &req, &oauth.config().scopes) {
                 Ok(grant) => grant,
                 Err(why) => return Ok(error_page(403, &why)),
             };

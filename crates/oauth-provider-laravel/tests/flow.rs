@@ -80,6 +80,16 @@ async fn app_providing(
     env: &[(&str, &str)],
     oauth: OAuthServiceProvider<Users>,
 ) -> Application {
+    let app = booted(dir, env, oauth).await.expect("the application boots");
+    app.command("migrate --force").await.assert_successful();
+    app
+}
+
+async fn booted(
+    dir: &tempfile::TempDir,
+    env: &[(&str, &str)],
+    oauth: OAuthServiceProvider<Users>,
+) -> laravel::Result<Application> {
     let url = format!("sqlite://{}?mode=rwc", dir.path().join("app.db").display());
     let app = Application::configure()
         .for_testing(env!("CARGO_MANIFEST_DIR"))
@@ -113,9 +123,8 @@ async fn app_providing(
             });
         })
         .create();
-    app.boot().await.expect("the application boots");
-    app.command("migrate --force").await.assert_successful();
-    app
+    app.boot().await?;
+    Ok(app)
 }
 
 const REDIRECT: &str = "http://127.0.0.1:33418/callback";
@@ -363,7 +372,7 @@ async fn connections_can_be_listed_and_ended() {
 }
 
 /// Every scope the tests below ask for.
-const SCOPES: &[(&str, &str)] = &[("OAUTH_SCOPES", "mcp,admin,profile,broken")];
+const SCOPES: &[(&str, &str)] = &[("OAUTH_SCOPES", "mcp,admin,profile,broken,echo")];
 
 /// The consent page for this scope, as the signed-in person sees it.
 async fn consent_page(app: &Application, client_id: &str, scope: &str) -> laravel::testing::TestResponse {
@@ -401,13 +410,19 @@ async fn a_restricted_scope_is_never_granted_without_a_hook() {
 async fn the_hook_decides_what_the_person_may_grant() {
     let dir = tempfile::tempdir().unwrap();
     let oauth = OAuthServiceProvider::<Users>::new().restrict_scopes(&["admin"]).grant_scopes(|user, req| {
-        if req.scopes.iter().any(|s| s == "admin") {
+        let asked = |scope: &str| req.scopes.iter().any(|s| s == scope);
+        if asked("echo") {
+            // A careless hook that hands back whatever was asked for.
+            Ok(ScopeGrant::new(&req.scopes))
+        } else if asked("admin") {
             if user.email == "ada@example.com" {
-                Ok(ScopeGrant::new(&["admin"]).with_warning("Admin access: this app could act on every account."))
+                Ok(ScopeGrant::default()
+                    .and_restricted(&["admin"])
+                    .with_warning("Admin access: this app could act on every account."))
             } else {
                 Err("Only staff can grant admin.".into())
             }
-        } else if req.scopes.iter().any(|s| s == "broken") {
+        } else if asked("broken") {
             Err("The hook failed.".into())
         } else {
             Ok(ScopeGrant::new(&["mcp"]))
@@ -430,7 +445,21 @@ async fn the_hook_decides_what_the_person_may_grant() {
     approve(&app, &client_id, "mcp profile").await.assert_status(403);
     decide(&app, &client_id, "mcp", "approve").await;
 
+    // A restricted scope the hook didn't name on purpose is dropped, even when the hook hands it back.
+    consent_page(&app, &client_id, "echo admin").await.assert_ok().assert_dont_see("<code>admin</code>");
+    approve(&app, &client_id, "echo admin").await.assert_status(403);
+
     // A refusal, or a hook that fails, grants nothing: the page shows why.
     consent_page(&app, &client_id, "broken").await.assert_status(403).assert_see("The hook failed.");
     approve(&app, &client_id, "broken").await.assert_status(403);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_restricted_scope_the_server_doesnt_have_stops_it_booting() {
+    let dir = tempfile::tempdir().unwrap();
+    // A typo, or another case, would restrict nothing.
+    let Err(err) = booted(&dir, SCOPES, OAuthServiceProvider::<Users>::new().restrict_scopes(&["Admin"])).await else {
+        panic!("it booted with a restricted scope it doesn't have");
+    };
+    assert!(err.to_string().contains("restrict_scopes names \"Admin\""), "{err}");
 }
