@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: read
+  packages: read # the base-image mirror's private packages (.github/mirror.txt)
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -42,7 +43,11 @@ jobs:
     timeout-minutes: 30
     services:
       postgres:
-        image: postgres:17
+        # From .github/mirror.txt: Docker Hub's postgres:17, linux/amd64.
+        image: ghcr.io/docspring/oauth-provider-laravel-rs/mirror/postgres:17@sha256:e711be2c7ff64c9eb8883fc87571621be6caa2f943d825a49e5d20ac5b0221d7
+        credentials:
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -50,7 +55,11 @@ jobs:
         ports: ["5432:5432"]
         options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
       mysql:
-        image: mysql:8.4
+        # From .github/mirror.txt: Docker Hub's mysql:8.4, linux/amd64.
+        image: ghcr.io/docspring/oauth-provider-laravel-rs/mirror/mysql:8.4@sha256:8ab06871f85315a16804c7d32308089e969b40760267cac32ba7f7c5e62de090
+        credentials:
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
         env:
           MYSQL_ROOT_PASSWORD: root
           MYSQL_DATABASE: oauth_laravel_test
