@@ -16,9 +16,11 @@ pub use scopes::ScopeGrant;
 pub use service::OAuth;
 pub use storage::LaravelStorage;
 
+laravel::db::migrations!(fn package_migrations = "database/migrations");
+
 /// The crate's migrations: the `oauth_clients`, `oauth_codes`, `oauth_families` and `oauth_tokens` tables.
 /// `OAuthServiceProvider` registers them, so `laravel migrate` runs them with the application's own.
 #[must_use]
 pub fn migrations() -> laravel::db::Migrations {
-    laravel::db::migrations!("database/migrations")
+    package_migrations()
 }
